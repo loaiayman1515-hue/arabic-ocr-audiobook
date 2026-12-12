@@ -157,7 +157,7 @@ def expectation_for(rec: dict) -> tuple[str, str]:
     return ref_of(rec), start_of(rec)
 
 
-def apply_reference_decision(decision: str, qi: QuranIndex) -> dict | None:
+def apply_reference_decision(decision: str, qi: QuranIndex, original: dict | None = None) -> dict | None:
     """'2:255' / '2:255-257' / '2:255@1-4' -> {ayahs, word_from, word_to} (notebook rule)."""
     m = REF_DECISION_RE.fullmatch(decision or "")
     if not m:
@@ -166,6 +166,15 @@ def apply_reference_decision(decision: str, qi: QuranIndex) -> dict | None:
     a2 = int(m.group(3) or a1)
     if m.group(4):
         wf, wt = int(m.group(4)), int(m.group(5))
+    elif (
+        original
+        and original.get("quote_type") == "partial_ayah"
+        and original.get("ayahs") == [f"{s}:{a}" for a in range(a1, a2 + 1)]
+        and original.get("word_from") is not None
+        and original.get("word_to") is not None
+    ):
+        # Approving the detected location must retain the quoted span, not expand it to its whole ayah.
+        wf, wt = int(original["word_from"]), int(original["word_to"])
     else:
         wf, wt = 1, qi.n_words(s, a2)
     return {"ayahs": [f"{s}:{a}" for a in range(a1, a2 + 1)], "word_from": wf, "word_to": wt}

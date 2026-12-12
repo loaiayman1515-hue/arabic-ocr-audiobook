@@ -14,8 +14,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arabic_ocr import __version__
 
-BUILTIN_OCR_PROVIDERS = {"nuqta_local", "remote_http", "tesseract_local", "fake"}
-BUILTIN_TTS_PROVIDERS = {"mms_local", "fake"}
+BUILTIN_OCR_PROVIDERS = {"nuqta_local", "remote_http", "tesseract_local", "gemini_api", "fake"}
+BUILTIN_TTS_PROVIDERS = {"mms_local", "gemini_api", "sonex_api", "voxcpm_kaggle", "fake"}
 BUILTIN_RECITATION_PROVIDERS = {"everyayah", "local_directory", "fake"}
 
 TANZIL_URL = (
@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     ocr_remote_url: str | None = None
     ocr_remote_token: SecretStr | None = None
     ocr_remote_timeout_sec: float = Field(600, gt=0)
+    ocr_gemini_model_id: str = "gemini-3.5-flash-lite"
     tesseract_lang: str = "ara"
     fake_ocr_texts_dir: Path | None = None
 
@@ -68,6 +69,20 @@ class Settings(BaseSettings):
     tts_model_id: str = "facebook/mms-tts-ara"
     tts_device: str = "auto"
     tts_seed: int = 42
+    gemini_api_key: SecretStr | None = None
+    gemini_tts_voice: str = "Charon"
+    gemini_tts_style: str = (
+        "Professional audiobook narration in clear Modern Standard Arabic, warm mature male voice, "
+        "measured pace, natural pauses, careful articulation; preserve the supplied wording exactly."
+    )
+    gemini_timeout_sec: float = Field(120, gt=0)
+    gemini_tts_min_interval_sec: float = Field(21, ge=0, le=120)
+    sonex_api_key: SecretStr | None = None
+    sonex_voice_id: str | None = None
+    sonex_timeout_sec: float = Field(120, gt=0)
+    voxcpm_kaggle_url: str | None = None
+    voxcpm_kaggle_token: SecretStr | None = None
+    voxcpm_kaggle_timeout_sec: float = Field(300, gt=0)
 
     # --- Recitation (authentic recordings; never TTS) ---------------------------------------
     recitation_provider: str = "everyayah"

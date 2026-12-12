@@ -57,7 +57,7 @@ class FootnoteConfig(BaseModel):
 
 class TextPrepConfig(BaseModel):
     numbers_to_words: bool = True
-    tts_max_chars: int = Field(200, ge=20)
+    tts_max_chars: int = Field(800, ge=20)
     lexicon_csv: Path | None = None
 
 
@@ -69,10 +69,7 @@ class AudioConfig(BaseModel):
     mp3_bitrate: str = "96k"
     partial_cut_pad_ms: int = 80
     announce_pages: bool = True
-    pending_quran_notice: str = "هنا آيةٌ لم يتم التحقق منها بعد."
-    missing_quran_notice: str = "تعذّر تشغيل تلاوة هذه الآية."
     unplaced_footnote_notice: str = "حاشيةٌ لم يُحدَّد موضعها في المتن:"
-    held_footnote_notice: str = "هنا حاشيةٌ بانتظار المراجعة."
     continuation_intro: str = "تتمة حاشية من الصفحة السابقة:"
 
 

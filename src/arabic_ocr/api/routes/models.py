@@ -1,6 +1,10 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+import io
+
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import Response
+from scipy.io import wavfile
 
 from arabic_ocr.api.dependencies import get_container
 from arabic_ocr.api.schemas.models import ModelInfo, ModelsResponse
@@ -59,3 +63,22 @@ def models(c: Container = Depends(get_container)) -> ModelsResponse:
             for m in c.registry
         ],
     )
+
+
+@router.get("/models/tts-voices", summary="Selectable voices supported by the configured TTS provider")
+def tts_voices(c: Container = Depends(get_container)) -> dict:
+    provider = c.tts.require()
+    return {"provider": provider.name, "items": provider.available_voices()}
+
+
+@router.get("/models/tts-voices/{voice_id}/sample", summary="Preview a selectable TTS voice")
+def tts_voice_sample(voice_id: str, c: Container = Depends(get_container)) -> Response:
+    provider = c.tts.require()
+    preview = getattr(provider, "voice_preview", None)
+    if preview is None:
+        raise HTTPException(status_code=404, detail="Voice previews are not supported by this provider.")
+    clip = preview(voice_id)
+    buffer = io.BytesIO()
+    pcm16 = (clip.samples.clip(-1, 1) * 32767).astype("int16")
+    wavfile.write(buffer, clip.sample_rate, pcm16)
+    return Response(buffer.getvalue(), media_type="audio/wav")

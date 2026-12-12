@@ -14,7 +14,7 @@ The goal is to make the AI components reproducible, measurable, traceable and re
 
 - `mlops/tracking.py` defines a small `ExperimentTracker` interface with two implementations:
   - `MlflowTracker` is used when `mlflow` is installed and `MLFLOW_TRACKING_URI` is set.
-  - `NullTracker` otherwise. It writes the same record to a local JSON file, so a run is never lost.
+  - `LocalJsonTracker` otherwise. It writes the same record to a local JSON file, so a run is never lost.
 - **Separate experiments:** `arabic-ocr-evaluation` for OCR and `arabic-tts-evaluation` for TTS.
 - **Logged per run:**
   - params: provider, model_id, revision, pipeline config hash, normalization settings;
@@ -62,7 +62,13 @@ Commands:
 ```bash
 python scripts/evaluate_ocr.py --manifest data/manifests/uyun-gt-v1.json --provider nuqta_local
 python scripts/evaluate_tts.py --texts configs/tts_eval_texts.json --provider mms_local
+python scripts/evaluate_tts.py --texts configs/tts_eval_texts.json --provider gemini_api
 ```
+
+With `MLFLOW_TRACKING_URI=file:./var/mlflow`, runs are stored under `var/mlflow`. Install the
+`mlflow` extra and open them with `mlflow ui --backend-store-uri ./var/mlflow`. If MLflow is not
+installed or no URI is set, evaluation records go to `var/evaluation_runs/<experiment>/` as JSON.
+TTS run artifacts include a JSON report, generated WAV samples, and a blank listening-score CSV.
 
 ## 5. Reproducibility checklist (stored with each run)
 

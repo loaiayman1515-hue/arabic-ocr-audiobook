@@ -40,5 +40,13 @@ class TTSProvider(ABC):
     def synthesize(self, text: str) -> AudioClip | None:
         """Speech for one chunk of narration text. None when the text produces no audio."""
 
+    def synthesize_for_voice(self, text: str, voice_id: str | None = None) -> AudioClip | None:
+        """Synthesize with an optional selectable voice; legacy providers keep their default voice."""
+        return self.synthesize(text)
+
+    def available_voices(self) -> list[dict[str, str]]:
+        """Return selectable voice presets, if the provider supports them."""
+        return []
+
     def close(self) -> None:  # noqa: B027 - optional hook
         """Release resources."""

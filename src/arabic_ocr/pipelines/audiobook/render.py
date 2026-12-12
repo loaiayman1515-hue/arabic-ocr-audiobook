@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -45,12 +45,13 @@ class RenderContext:
     qi: QuranIndex
     cfg: AudioConfig
     tts_max_chars: int = 200
-    _notice_cache: dict = field(default_factory=dict)
+    voice_id: str | None = None
 
     @property
     def tts_label(self) -> str:
         m = self.tts.metadata()
-        return f"{m.provider}:{m.model_id}"
+        label = f"{m.provider}:{m.model_id}"
+        return f"{label}:{self.voice_id}" if self.voice_id else label
 
 
 def render_segment(seg: dict, ctx: RenderContext, force: bool = False) -> dict:
@@ -102,7 +103,7 @@ def render_segment(seg: dict, ctx: RenderContext, force: bool = False) -> dict:
             for chunk in chunk_text(seg["tts_text"], min(ctx.tts_max_chars, ctx.tts.max_chars)):
                 if not has_arabic(chunk):
                     continue
-                clip = ctx.tts.synthesize(chunk)
+                clip = ctx.tts.synthesize_for_voice(chunk, ctx.voice_id)
                 if clip is not None:
                     parts += [
                         level(resample(clip.samples, clip.sample_rate, sr), ctx.cfg.target_rms_dbfs),
@@ -134,24 +135,9 @@ def render_segment(seg: dict, ctx: RenderContext, force: bool = False) -> dict:
     return seg
 
 
-def notice_audio(text: str, ctx: RenderContext) -> np.ndarray:
-    """Short spoken notice (TTS of a fixed sentence, never Quran) for anything not played."""
-    sr = ctx.cfg.out_sr
-    if not text:
-        return silence(ctx.cfg.quran_pause_sec, sr)
-    if text not in ctx._notice_cache:
-        clip = ctx.tts.synthesize(text)
-        ctx._notice_cache[text] = (
-            level(resample(clip.samples, clip.sample_rate, sr), ctx.cfg.target_rms_dbfs)
-            if clip is not None
-            else silence(ctx.cfg.quran_pause_sec, sr)
-        )
-    return ctx._notice_cache[text]
-
-
 def assemble_page(page: int, segs: list[dict], ctx: RenderContext) -> dict:
-    """Concatenate a page. Non-ready Quran segments are replaced by an audible notice (never silently
-    skipped, never TTS of the verse). Returns the page status."""
+    """Concatenate a page. Unavailable Quran and held-review segments remain silent and blocking;
+    the manifest reports the reason instead of inserting words absent from the source."""
     sr, acfg = ctx.cfg.out_sr, ctx.cfg
     pieces, counts = [], {}
     for s in sorted(segs, key=lambda s: s["order"]):
@@ -164,15 +150,10 @@ def assemble_page(page: int, segs: list[dict], ctx: RenderContext) -> dict:
                 if s["type"] == "quran"
                 else [y]
             )
-        elif s["type"] == "quran":
-            msg = {
-                "needs_review": acfg.pending_quran_notice,
-                "failed_download": acfg.missing_quran_notice,
-                "audio_missing": acfg.missing_quran_notice,
-            }.get(s["status"], acfg.pending_quran_notice)
-            pieces += [silence(acfg.quran_pause_sec, sr), notice_audio(msg, ctx), silence(acfg.quran_pause_sec, sr)]
-        elif s["type"] == "held_for_review":
-            pieces += [notice_audio(acfg.held_footnote_notice, ctx)]
+        elif s["type"] in ("quran", "held_for_review"):
+            # Never add generated speech that is absent from the printed page.
+            # Missing approved recitation remains a visible blocker in the manifest/UI.
+            pieces += [silence(acfg.quran_pause_sec, sr)]
     audio = np.concatenate(pieces) if pieces else silence(0.1, sr)
     blocking = {k: v for k, v in counts.items() if k not in (*READY, "skipped_empty")}
     wav = ctx.audio_dir / f"page_{page:04d}.wav"

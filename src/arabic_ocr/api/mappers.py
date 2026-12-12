@@ -90,7 +90,12 @@ def passage_out(r: dict, page_number: int, region: str) -> QuranPassage:
         similarity=r.get("similarity"),
         coverage=r.get("coverage"),
         reasons=r.get("reasons", []),
-        alternatives=[Alternative(ayahs=a["ayahs"], score=a["score"]) for a in r.get("alternatives", [])],
+        alternatives=[
+            Alternative(
+                ayahs=a["ayahs"], score=a["score"], word_from=a.get("word_from"), word_to=a.get("word_to")
+            )
+            for a in r.get("alternatives", [])
+        ],
         tanzil_quote_text=r.get("tanzil_quote_text", ""),
         review_status=r.get("review_status", "pending_human_review"),
         decision=r.get("decision"),

@@ -86,8 +86,11 @@ class MlflowTracker:
             mlflow.log_metrics({k: float(v) for k, v in metrics.items() if isinstance(v, int | float)})
             mlflow.set_tags({**tags, "python": platform.python_version()})
             mlflow.log_dict(environment_info(), "environment.json")
-            for _name, path in artifacts.items():
-                mlflow.log_artifact(str(path))
+            for name, path in artifacts.items():
+                if path.is_dir():
+                    mlflow.log_artifacts(str(path), artifact_path=name)
+                else:
+                    mlflow.log_artifact(str(path), artifact_path=name)
             return run.info.run_id
 
 

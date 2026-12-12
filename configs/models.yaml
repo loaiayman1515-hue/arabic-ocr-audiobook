@@ -18,6 +18,15 @@ models:
     runtime: HTTP (scripts/ocr_inference_server.py wraps the same providers on a GPU host)
     input_format: PNG region image
     evaluation_status: not_evaluated
+  - name: Google Gemini OCR
+    family: ocr
+    provider: gemini_api
+    model_id: gemini-3.5-flash-lite
+    license: Google Gemini API terms; free-tier content-use terms apply
+    runtime: Gemini Developer API (Google AI Studio API key); no local weights
+    input_format: PNG image region and Arabic transcription prompt
+    evaluation_status: not_evaluated
+    notes: Hosted OCR for development and evaluation; request limits depend on the account tier.
   - name: Tesseract (CPU baseline)
     family: ocr
     provider: tesseract_local
@@ -34,6 +43,35 @@ models:
     input_format: Arabic text chunk <= 200 characters
     evaluation_status: not_evaluated
     notes: Notebook default narration engine; listening scores never filled in.
+  - name: Google Gemini TTS
+    family: tts
+    provider: gemini_api
+    model_id: gemini-3.8-flash-tts
+    license: Google Gemini API terms; free-tier content-use terms apply
+    runtime: Gemini Developer API (Google AI Studio API key); no local weights
+    input_format: Arabic text chunk <= 200 characters with voice/style settings
+    config: {voice: Charon}
+    evaluation_status: not_evaluated
+    notes: Remote narration provider. Quran recitation continues to use the separate recorded-audio provider.
+  - name: VoxCPM2 via Kaggle GPU
+    family: tts
+    provider: voxcpm_kaggle
+    model_id: openbmb/VoxCPM2
+    license: Apache-2.0
+    runtime: Temporary authenticated API in a Kaggle GPU notebook through a Cloudflare Quick Tunnel
+    input_format: Arabic narration text <= 350 characters plus voice design description
+    config: {inference_timesteps: 10, denoiser: false}
+    evaluation_status: not_evaluated
+    notes: Experimental demo setup. Keep the Kaggle notebook running; its temporary URL changes after restart. Quran recitation remains on EveryAyah.
+  - name: Sonex Labs Pāṇini Arabic TTS
+    family: tts
+    provider: sonex_api
+    model_id: Pāṇini TTS
+    license: Sonex Labs API terms
+    runtime: Sonex Labs Speech REST API; remote inference, no local weights
+    input_format: Arabic MSA chunks <= 5,000 characters; WAV output
+    evaluation_status: not_evaluated
+    notes: Arabic MSA. Free API signup currently includes 10,000 TTS characters; check account balance and current limits.
   - name: Recorded recitation (Alafasy, EveryAyah)
     family: recitation
     provider: everyayah

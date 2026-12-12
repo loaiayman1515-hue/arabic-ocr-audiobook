@@ -45,7 +45,11 @@ def start_audiobook(
     req: AudiobookRequest = Body(default_factory=AudiobookRequest),
     svc: AudiobookService = Depends(get_audiobook_service),
 ):
-    return job_out(svc.start(check_id(book_id, "Book"), req.pages, req.force, req.include_incomplete_pages_in_book))
+    return job_out(
+        svc.start(
+            check_id(book_id, "Book"), req.pages, req.force, req.include_incomplete_pages_in_book, req.voice_id
+        )
+    )
 
 
 @router.post(

@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 class Alternative(BaseModel):
     ayahs: list[str]
     score: float
+    word_from: int | None = None
+    word_to: int | None = None
 
 
 class QuranPassage(BaseModel):

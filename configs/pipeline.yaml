@@ -28,7 +28,7 @@ footnotes:
   unassociated_policy: end_of_page_flagged
 text_prep:
   numbers_to_words: true
-  tts_max_chars: 200
+  tts_max_chars: 800
 audio:
   out_sr: 44100
   target_rms_dbfs: -20

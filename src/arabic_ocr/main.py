@@ -4,9 +4,11 @@ never at import time."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse, RedirectResponse
 
 from arabic_ocr import __version__
 from arabic_ocr.api.errors import install_error_handlers
@@ -56,6 +58,17 @@ def create_app(settings: Settings | None = None, overrides: dict[str, Any] | Non
     app.add_middleware(RequestContextMiddleware)
     for r in (health.router, models.router, books.router, jobs.router, pages.router, quran.router, audiobooks.router):
         app.include_router(r, prefix=API_PREFIX)
+
+    review_page = Path(__file__).parent / "static" / "review.html"
+
+    @app.get("/", include_in_schema=False)
+    def review_home():
+        return RedirectResponse("/review")
+
+    @app.get("/review", include_in_schema=False)
+    def review_ui():
+        return FileResponse(review_page, media_type="text/html; charset=utf-8")
+
     return app
 
 

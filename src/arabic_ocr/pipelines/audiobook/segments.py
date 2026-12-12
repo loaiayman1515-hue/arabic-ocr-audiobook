@@ -131,7 +131,7 @@ class ManifestBuilder:
                             "classification": r.get("classification"),
                         }
                     )
-                    corrected = apply_reference_decision(d, self.qi)
+                    corrected = apply_reference_decision(d, self.qi, r)
                     if corrected:
                         info.update(corrected)
                     segs.append(

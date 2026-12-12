@@ -41,3 +41,4 @@ class AudiobookRequest(BaseModel):
     pages: str | None = Field(None, pattern=PAGES_PATTERN, max_length=2000, examples=["228-232"])
     force: bool = False
     include_incomplete_pages_in_book: bool = False
+    voice_id: str | None = Field(None, min_length=1, max_length=64)

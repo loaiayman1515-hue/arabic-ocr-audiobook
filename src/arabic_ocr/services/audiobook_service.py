@@ -47,7 +47,7 @@ class AudiobookService:
         self.max_pages_per_job = max_pages_per_job
 
     # --- helpers -----------------------------------------------------------------------------------
-    def _ctx(self, book_id: str) -> RenderContext:
+    def _ctx(self, book_id: str, voice_id: str | None = None) -> RenderContext:
         return RenderContext(
             self.storage.audio_dir(book_id),
             self._tts(),
@@ -55,6 +55,7 @@ class AudiobookService:
             self.analysis.qi,
             self.cfg.audio,
             self.cfg.text_prep.tts_max_chars,
+            voice_id,
         )
 
     def _prep(self, text: str):
@@ -67,20 +68,28 @@ class AudiobookService:
         return b
 
     # --- start jobs -----------------------------------------------------------------------------------
-    def start(self, book_id: str, pages_spec: str | None, force: bool, include_incomplete: bool) -> Job:
+    def start(
+        self, book_id: str, pages_spec: str | None, force: bool, include_incomplete: bool, voice_id: str | None = None
+    ) -> Job:
         book = self._book(book_id)
         requested = parse_pages(pages_spec, book.page_count, self.max_pages_per_job)
         done = {p.page_number for p in self.pages.list(book_id, ocr_status=str(PageOCRStatus.DONE))}
         pages = [p for p in requested if p in done]
         if not pages:
             raise ConflictError("No selected page has finished OCR yet.")
-        self._tts()
+        tts_provider = self._tts()
+        available_voices = tts_provider.available_voices()
+        if not voice_id and available_voices:
+            voice_id = available_voices[0]["id"]
+        if voice_id and available_voices and voice_id not in {voice["id"] for voice in available_voices}:
+            raise ConflictError("Unknown voice selection for the configured TTS provider.")
         self._rec()
         _ = self.analysis.qi
         params = {
             "pages": pages_spec,
             "force": force,
             "include_incomplete_pages_in_book": include_incomplete,
+            "voice_id": voice_id,
             "skipped_not_ocr": [p for p in requested if p not in done][:50],
         }
         prev = book.status
@@ -92,7 +101,7 @@ class AudiobookService:
                 JobKind.AUDIOBOOK,
                 pages,
                 params,
-                lambda ctx: self._run(book_id, pages, force, include_incomplete, ctx),
+                lambda ctx: self._run(book_id, pages, force, include_incomplete, ctx, voice_id),
                 self._on_finish,
             )
         except Exception:
@@ -136,10 +145,18 @@ class AudiobookService:
             raise NotFoundError("Segment not found.") from e
 
     # --- job body ---------------------------------------------------------------------------------------
-    def _run(self, book_id: str, pages: list[int], force: bool, include_incomplete: bool, ctx: JobContext) -> JobStatus:
+    def _run(
+        self,
+        book_id: str,
+        pages: list[int],
+        force: bool,
+        include_incomplete: bool,
+        ctx: JobContext,
+        voice_id: str | None = None,
+    ) -> JobStatus:
         analyses = self.analysis.classified_book_analyses(book_id)
         builder = ManifestBuilder(self.cfg, self.analysis.qi, self._prep)
-        rctx = self._ctx(book_id)
+        rctx = self._ctx(book_id, voice_id)
         for n in pages:
             if ctx.cancelled:
                 break
@@ -155,6 +172,7 @@ class AudiobookService:
                             o
                             and o.get("audio_file")
                             and s["type"] != "quran"
+                            and o.get("tts_model") == rctx.tts_label
                             and (rctx.audio_dir / "segments" / o["audio_file"]).exists()
                         ):
                             s.update(

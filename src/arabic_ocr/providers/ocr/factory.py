@@ -26,6 +26,15 @@ def create_ocr_provider(settings: Settings) -> OCRProvider:
 
         token = settings.ocr_remote_token.get_secret_value() if settings.ocr_remote_token else None
         return RemoteHttpOCR(settings.ocr_remote_url or "", token, settings.ocr_remote_timeout_sec)
+    if name == "gemini_api":
+        from arabic_ocr.providers.ocr.implementations.gemini_api import GeminiAPI
+
+        return GeminiAPI(
+            settings.ocr_gemini_model_id,
+            settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
+            settings.ocr_prompt,
+            settings.gemini_timeout_sec,
+        )
     if name == "tesseract_local":
         from arabic_ocr.providers.ocr.implementations.tesseract_local import TesseractLocalOCR
 

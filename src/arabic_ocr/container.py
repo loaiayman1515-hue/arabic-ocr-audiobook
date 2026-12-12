@@ -116,6 +116,10 @@ def _load(slot: ProviderSlot, factory, preload: bool) -> None:
         slot.loaded, slot.error = True, None
         slot.load_seconds = round(time.time() - t0, 2)
         log.info("provider loaded", extra={"family": slot.family, "seconds": slot.load_seconds})
+    except ProviderUnavailableError as e:
+        slot.error = e.message
+        METRICS.inc("model_load_failures_total", {"family": slot.family})
+        log.error("provider unavailable", extra={"family": slot.family, "reason": e.message})
     except Exception as e:
         slot.error = f"load failed ({type(e).__name__})"
         METRICS.inc("model_load_failures_total", {"family": slot.family})
