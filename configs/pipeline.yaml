@@ -1,0 +1,39 @@
+# Algorithm parameters. Defaults reproduce the audited notebook (cell 4).
+# Any change here changes the pipeline-config SHA-256 stored with new OCR results.
+render:
+  dpi: 300
+preprocess:
+  deskew: true
+  flatten_background: true
+  suppress_show_through: true
+  binarize: false
+layout:
+  footnote_min_score: 0.45
+  footnote_min_score_no_rule: 0.60
+page_numbers:
+  infer_offset_min_pages: 3
+  max_digits: 4
+quran:
+  max_align_candidates: 25
+  ambiguity_margin: 0.03
+  min_skeleton_run_words: 4
+  context_max_ayah_gap: 10
+  suppress_common_formulas: true
+  uncertain_min_similarity: 0.85
+  uncertain_min_coverage: 0.8
+footnotes:
+  min_confidence: 0.7
+  mode: inline
+  insert_at: reference
+  unassociated_policy: end_of_page_flagged
+text_prep:
+  numbers_to_words: true
+  tts_max_chars: 200
+audio:
+  out_sr: 44100
+  target_rms_dbfs: -20
+  pause_sec: 0.30
+  quran_pause_sec: 0.60
+  mp3_bitrate: 96k
+  partial_cut_pad_ms: 80
+  announce_pages: true

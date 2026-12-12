@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.env
+var/
+openapi.json
+# data and weights never go to Git (only manifests and READMEs)
+data/datasets/
+models/*
+!models/README.md
+*.safetensors
+*.bin
+*.pt
+*.wav
+*.mp3

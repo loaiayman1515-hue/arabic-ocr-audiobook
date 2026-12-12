@@ -1,0 +1,14 @@
+# Local run. For a GPU host add `deploy.resources.reservations.devices` (NVIDIA runtime) and build with
+# EXTRAS="ocr-gpu,tts-mms". Put the Tanzil file at ./var/data/quran/quran-simple.txt (or allow download).
+services:
+  api:
+    build:
+      context: ..
+      args:
+        EXTRAS: ""
+        INSTALL_TESSERACT: "false"
+    ports: ["8000:8000"]
+    env_file: [../.env]
+    volumes:
+      - ../var/data:/data
+      - ../var/models:/models

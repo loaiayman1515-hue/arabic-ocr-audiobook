@@ -1,0 +1,44 @@
+# Model / provider registry. `evaluation_status` may only become "evaluated" with a reference to an
+# evaluation run on a human-verified dataset (docs/MLOPS.md). Nothing is evaluated yet.
+models:
+  - name: Nuqta Arabic OCR 0.8B
+    family: ocr
+    provider: nuqta_local
+    model_id: SalahALHaismawi/Nuqta-Arabic-OCR-0.8B
+    revision: null            # pin a Hugging Face commit before production use
+    license: see model card
+    runtime: "torch + transformers>=5 + accelerate; GPU recommended (T4 fp32: 48-61 s/page measured in the notebook)"
+    input_format: RGB page/region image, resized to <= 2.4 MP
+    config: {max_new_tokens: 4096, do_sample: false, enable_thinking: false}
+    evaluation_status: not_evaluated
+    notes: Default engine of the audited notebook. No verified ground truth yet (audit D3).
+  - name: Remote OCR inference server
+    family: ocr
+    provider: remote_http
+    runtime: HTTP (scripts/ocr_inference_server.py wraps the same providers on a GPU host)
+    input_format: PNG region image
+    evaluation_status: not_evaluated
+  - name: Tesseract (CPU baseline)
+    family: ocr
+    provider: tesseract_local
+    model_id: "tesseract:ara"
+    runtime: tesseract binary + Arabic data, CPU
+    evaluation_status: not_evaluated
+    notes: Development baseline to run the pipeline without a GPU. Not from the notebook.
+  - name: MMS TTS Arabic
+    family: tts
+    provider: mms_local
+    model_id: facebook/mms-tts-ara
+    license: CC-BY-NC-4.0 (model card)
+    runtime: torch + transformers + uroman
+    input_format: Arabic text chunk <= 200 characters
+    evaluation_status: not_evaluated
+    notes: Notebook default narration engine; listening scores never filled in.
+  - name: Recorded recitation (Alafasy, EveryAyah)
+    family: recitation
+    provider: everyayah
+    model_id: "https://everyayah.com/data/Alafasy_128kbps/{s:03d}{a:03d}.mp3"
+    license: "word timings CC-BY-4.0 (quranlab/quran-audio, cpfair/quran-align); audio terms: see EveryAyah.com"
+    runtime: HTTP download + cache
+    input_format: sura:ayah
+    evaluation_status: not_applicable
