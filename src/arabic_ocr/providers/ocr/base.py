@@ -34,6 +34,12 @@ class OCRProvider(ABC):
 
     name: str = "base"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        """Build the engine from the deployment Settings. Override to read your own fields;
+        then add one line to `providers/catalog.py`."""
+        return cls(settings)
+
     @abstractmethod
     def metadata(self) -> ModelMetadata: ...
 

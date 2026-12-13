@@ -3,17 +3,23 @@
 Two separate audio capabilities, never mixed:
   narration -> TTSProvider.synthesize (text chunks)
   quran     -> RecitationSource (authentic recordings), only when review_status == "approved"
-`assert_narration_segment` is a hard guard: Quran text can never be sent to TTS."""
+`assert_narration_segment` is a hard guard: Quran text can never be sent to TTS.
+
+Narration goes through the TTS quality guard (`tts_guard.py`): a chunk that still looks wrong after
+its retries is kept but marked `rendered_suspect`. It is played in the page file (so a listener can
+judge it) but it blocks page completeness, so it stays out of the default merged audiobook until it
+is regenerated or the book is merged with incomplete pages."""
 
 from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
+from arabic_ocr.core.exceptions import ProviderUnavailableError
 from arabic_ocr.core.metrics import METRICS
 from arabic_ocr.domain.arabic import has_arabic
 from arabic_ocr.domain.quran.index import QuranIndex
@@ -21,11 +27,14 @@ from arabic_ocr.pipelines.audiobook.audio import decode_audio, level, load_wav, 
 from arabic_ocr.pipelines.audiobook.recitation import passage_audio
 from arabic_ocr.pipelines.audiobook.segments import _h, content_hash
 from arabic_ocr.pipelines.audiobook.text_prep import chunk_text
-from arabic_ocr.pipelines.config import AudioConfig
+from arabic_ocr.pipelines.audiobook.tts_guard import synthesize_checked
+from arabic_ocr.pipelines.config import AudioConfig, TTSGuardConfig
 from arabic_ocr.providers.recitation.base import RecitationSource
 from arabic_ocr.providers.tts.base import TTSProvider
 
-READY = ("rendered", "audio_ready")
+READY = ("rendered", "audio_ready")  # finished and trusted
+SUSPECT = "rendered_suspect"  # audio exists but failed the TTS quality guard
+PLAYABLE = (*READY, SUSPECT)  # has an audio file that is placed in the page
 
 
 class QuranToTTSBlocked(RuntimeError):
@@ -46,6 +55,7 @@ class RenderContext:
     cfg: AudioConfig
     tts_max_chars: int = 200
     voice_id: str | None = None
+    guard: TTSGuardConfig = field(default_factory=TTSGuardConfig)
 
     @property
     def tts_label(self) -> str:
@@ -99,11 +109,12 @@ def render_segment(seg: dict, ctx: RenderContext, force: bool = False) -> dict:
             )
         else:
             assert_narration_segment(seg)
-            parts = []
-            for chunk in chunk_text(seg["tts_text"], min(ctx.tts_max_chars, ctx.tts.max_chars)):
-                if not has_arabic(chunk):
-                    continue
-                clip = ctx.tts.synthesize_for_voice(chunk, ctx.voice_id)
+            parts, reports = [], []
+            max_chars = min(ctx.tts_max_chars, ctx.tts.max_chars)
+            chunks = [c for c in chunk_text(seg["tts_text"], max_chars) if has_arabic(c)]
+            for i, chunk in enumerate(chunks):
+                clip, report = synthesize_checked(ctx.tts, chunk, ctx.voice_id, ctx.guard, i)
+                reports.append(report)
                 if clip is not None:
                     parts += [
                         level(resample(clip.samples, clip.sample_rate, sr), ctx.cfg.target_rms_dbfs),
@@ -114,17 +125,27 @@ def render_segment(seg: dict, ctx: RenderContext, force: bool = False) -> dict:
                 return seg
             y = np.concatenate(parts)
             save_wav(out, y, sr)
+            suspect = [r for r in reports if r.suspect]
+            if suspect:
+                METRICS.inc("tts_suspect_chunks_total", value=len(suspect))
             seg.update(
-                status="rendered",
+                status=SUSPECT if suspect and ctx.guard.block_on_suspect else "rendered",
                 audio_file=fname,
                 duration_sec=round(len(y) / sr, 2),
                 tts_model=ctx.tts_label,
-                error=None,
+                voice_id=ctx.voice_id,
+                tts_checks=[r.as_dict() for r in reports],
+                error=(
+                    f"{len(suspect)} of {len(reports)} chunk(s) failed the TTS quality check; listen and "
+                    "regenerate this segment"
+                    if suspect
+                    else None
+                ),
             )
             METRICS.observe("tts_segment_seconds", time.time() - t0)
         seg["rendered_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    except QuranToTTSBlocked:
-        raise
+    except (QuranToTTSBlocked, ProviderUnavailableError):
+        raise  # a blocked Quran segment or a dead engine stops the job; it must not fail page by page
     except Exception as e:
         METRICS.inc("provider_errors_total", {"family": "recitation" if seg["type"] == "quran" else "tts"})
         seg.update(
@@ -143,7 +164,7 @@ def assemble_page(page: int, segs: list[dict], ctx: RenderContext) -> dict:
     for s in sorted(segs, key=lambda s: s["order"]):
         counts[s["status"]] = counts.get(s["status"], 0) + 1
         f = ctx.audio_dir / "segments" / s["audio_file"] if s.get("audio_file") else None
-        if s["status"] in READY and f and f.exists():
+        if s["status"] in PLAYABLE and f and f.exists():
             y, _ = load_wav(f)
             pieces += (
                 [silence(acfg.quran_pause_sec, sr), y, silence(acfg.quran_pause_sec, sr)]

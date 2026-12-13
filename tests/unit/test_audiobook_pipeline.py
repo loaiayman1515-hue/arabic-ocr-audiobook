@@ -76,7 +76,8 @@ def test_pending_passage_is_not_played_and_page_is_incomplete(qi, cfg, ctx):
     assert all(s["status"] == "needs_review" and s["audio_file"] is None for s in quran)
     st = assemble_page(5, segs, ctx)
     assert st["complete"] is False and st["blocking"] == {"needs_review": 2}
-    assert ctx.tts.calls.count("هنا آيةٌ لم يتم التحقق منها بعد.") == 1  # spoken notice, cached
+    # Nothing absent from the printed page is spoken in place of an unapproved passage (silence).
+    assert not any("آية" in c for c in ctx.tts.calls)
 
 
 def test_approved_partial_and_full_ayahs(qi, cfg, ctx):

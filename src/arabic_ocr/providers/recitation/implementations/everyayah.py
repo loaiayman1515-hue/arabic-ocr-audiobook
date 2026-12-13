@@ -25,6 +25,19 @@ def is_mp3(b: bytes) -> bool:
 class EveryAyahRecitation(RecitationSource):
     name = "everyayah"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            settings.recitation_url_template,
+            settings.recitation_reciter_name,
+            settings.recitation_attribution,
+            _context["cache_dir"],
+            settings.recitation_timings_path,
+            settings.recitation_timings_dataset,
+            settings.recitation_timings_config,
+            settings.recitation_allow_dataset_download,
+        )
+
     def __init__(
         self,
         url_template: str,

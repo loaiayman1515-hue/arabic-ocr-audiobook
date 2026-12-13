@@ -18,6 +18,10 @@ from arabic_ocr.providers.ocr.base import OCRLine, OCROutput, OCRProvider
 class TesseractLocalOCR(OCRProvider):
     name = "tesseract_local"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(settings.tesseract_lang)
+
     def __init__(self, lang: str = "ara"):
         self.lang = lang
         self._ok: bool | None = None

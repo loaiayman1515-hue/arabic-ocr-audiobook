@@ -1,6 +1,6 @@
 """Run a small, human-reviewable TTS benchmark and log it to MLflow or local JSON.
 
-    python scripts/evaluate_tts.py --provider gemini_api
+python scripts/evaluate_tts.py --provider gemini_api
 """
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -39,7 +39,7 @@ def main() -> int:
     settings = Settings(**overrides)
     provider = create_tts_provider(settings)
     run_name = f"{provider.name}-{provider.metadata().model_id or 'no-model-id'}"
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir = a.runs_dir / f"{stamp}_{uuid4().hex[:8]}"
     audio_dir = out_dir / "audio"
     out_dir.mkdir(parents=True, exist_ok=True)

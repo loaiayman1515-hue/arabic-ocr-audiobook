@@ -15,6 +15,10 @@ class FakeTTS(TTSProvider):
     name = "fake"
     max_chars = 200
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls()
+
     def __init__(self, sample_rate: int = 16000, healthy: bool = True, sec_per_char: float = 0.02):
         self.sr, self.healthy, self.sec_per_char = sample_rate, healthy, sec_per_char
         self.calls: list[str] = []

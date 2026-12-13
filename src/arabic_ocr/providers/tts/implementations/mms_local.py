@@ -17,6 +17,10 @@ class MMSLocalTTS(TTSProvider):
     name = "mms_local"
     max_chars = 200
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(settings.tts_model_id, settings.tts_device, settings.tts_seed)
+
     def __init__(self, model_id: str = "facebook/mms-tts-ara", device: str = "auto", seed: int = 42):
         self.model_id, self.device_req, self.seed = model_id, device, seed
         self._model: Any = None

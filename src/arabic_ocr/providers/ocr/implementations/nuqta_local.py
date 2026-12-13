@@ -39,6 +39,17 @@ def looks_looped(text: str) -> bool:
 class NuqtaLocalOCR(OCRProvider):
     name = "nuqta_local"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            settings.ocr_model_id,
+            settings.ocr_model_revision,
+            settings.ocr_device,
+            settings.ocr_dtype,
+            settings.ocr_max_new_tokens,
+            settings.ocr_prompt,
+        )
+
     def __init__(
         self,
         model_id: str,

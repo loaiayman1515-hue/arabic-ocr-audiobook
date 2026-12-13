@@ -16,6 +16,10 @@ from arabic_ocr.providers.ocr.base import OCRLine, OCROutput, OCRProvider
 class FakeOCR(OCRProvider):
     name = "fake"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(texts_dir=settings.fake_ocr_texts_dir)
+
     def __init__(
         self,
         texts: dict[tuple[int, str], str] | None = None,

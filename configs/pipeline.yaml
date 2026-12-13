@@ -37,3 +37,14 @@ audio:
   mp3_bitrate: 96k
   partial_cut_pad_ms: 80
   announce_pages: true
+# Quality guard around every narration chunk, for any TTS engine (hallucination defence).
+# A chunk whose audio length does not fit its text, or whose engine self-check (transcript CER)
+# failed, is retried; if it is still wrong it is marked rendered_suspect and blocks its page.
+tts_guard:
+  enabled: true
+  max_attempts: 2
+  max_sec_per_char: 0.20
+  min_sec_per_char: 0.025
+  slack_sec: 1.5
+  max_cer: 0.25
+  block_on_suspect: true

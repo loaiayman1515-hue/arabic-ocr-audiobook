@@ -36,6 +36,17 @@ class GeminiAPITTS(TTSProvider):
     max_chars = 800
     endpoint = "https://generativelanguage.googleapis.com/v1beta/interactions"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            model_id=settings.tts_model_id,
+            api_key=settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
+            voice=settings.gemini_tts_voice,
+            style=settings.gemini_tts_style,
+            timeout_sec=settings.gemini_timeout_sec,
+            min_request_interval_sec=settings.gemini_tts_min_interval_sec,
+        )
+
     def __init__(
         self,
         model_id: str,

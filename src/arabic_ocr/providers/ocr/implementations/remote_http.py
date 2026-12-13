@@ -28,6 +28,11 @@ from arabic_ocr.providers.ocr.base import OCRLine, OCROutput, OCRProvider
 class RemoteHttpOCR(OCRProvider):
     name = "remote_http"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        token = settings.ocr_remote_token.get_secret_value() if settings.ocr_remote_token else None
+        return cls(settings.ocr_remote_url or "", token, settings.ocr_remote_timeout_sec)
+
     def __init__(
         self, base_url: str, token: str | None = None, timeout_sec: float = 600, session: requests.Session | None = None
     ):

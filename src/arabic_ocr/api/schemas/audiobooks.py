@@ -52,6 +52,8 @@ class SegmentOut(BaseModel):
     recording: dict[str, Any] | None
     content_hash: str
     error: str | None
+    voice_id: str | None = None
+    tts_checks: list[dict[str, Any]] | None = None  # TTS quality guard per chunk (attempts, problems, CER)
 
 
 class SegmentListResponse(BaseModel):

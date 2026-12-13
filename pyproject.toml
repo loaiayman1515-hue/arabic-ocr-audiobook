@@ -44,7 +44,7 @@ arabic-ocr-api = "arabic_ocr.main:run"
 where = ["src"]
 
 [tool.setuptools.package-data]
-arabic_ocr = ["static/*.html"]
+arabic_ocr = ["static/*.html", "static/*.css", "static/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

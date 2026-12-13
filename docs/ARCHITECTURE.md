@@ -59,16 +59,18 @@ Dependency direction: `api → services → pipelines → domain`. Providers sit
 
 ## 4. Provider abstraction
 
-Three independent families, selected by configuration:
+Three independent families, selected by configuration. All built-in names live in ONE table,
+`providers/catalog.py`; each class builds itself with `from_settings(settings)`, so the factories
+contain no per-engine code. How to add an engine or a feature: [`EXTENDING.md`](EXTENDING.md).
 
 ```
-OCR_PROVIDER=nuqta_local | remote_http | tesseract_local | fake | <module>:<Class>
-TTS_PROVIDER=mms_local | fake | <module>:<Class>
+OCR_PROVIDER=gemini_api | nuqta_local | remote_http | tesseract_local | fake | <module>:<Class>
+TTS_PROVIDER=voxcpm_kaggle | gemini_api | sonex_api | mms_local | fake | <module>:<Class>
 RECITATION_PROVIDER=everyayah | local_directory | fake | <module>:<Class>
 ```
 
 - **OCRProvider:** `load()`, `health()`, `metadata()`, `recognize(image) -> OCROutput(text, lines, flags, seconds, tokens)`, `close()`.
-- **TTSProvider:** `load()`, `health()`, `metadata()`, `max_chars`, `synthesize(text) -> AudioClip(samples, sample_rate)`, `close()`. The narration pipeline calls only this interface. A new engine such as 3arab-TTS is added as a new class and selected through `TTS_PROVIDER=package.module:ClassName`, with no change to services or pipelines.
+- **TTSProvider:** `load()`, `health()`, `metadata()`, `max_chars`, `nondeterministic`, `synthesize(text) -> AudioClip(samples, sample_rate, meta)`, `close()`. The narration pipeline calls only `generate(TTSRequest(text, voice_id, attempt))`, which defaults to `synthesize`. Every chunk passes the engine-independent quality guard (`pipelines/audiobook/tts_guard.py`): audio length must fit the text, and an engine that checks its own output reports `verified` / `cer` / `transcript` in `AudioClip.meta`. Failing chunks are retried (`attempt` > 0 asks for a different take); a chunk still wrong is `rendered_suspect` and blocks its page. A new engine such as 3arab-TTS is added as a new class and selected through `TTS_PROVIDER=package.module:ClassName`, with no change to services or pipelines.
 - **RecitationSource:** `fetch_ayah(sura, ayah) -> RecitationAudio(path, attribution, url, timing_compatible)`, `word_timings(sura, ayah)`, `health()`.
   - It is deliberately *not* a TTS provider: it never receives text and never synthesizes.
   - The segment renderer routes `quran` segments to it, and only after an approved decision.

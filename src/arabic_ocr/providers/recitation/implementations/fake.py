@@ -20,6 +20,10 @@ class FakeRecitation(RecitationSource):
     name = "fake"
     reciter = "fake reciter (tests)"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(_context["cache_dir"])
+
     def __init__(
         self,
         cache_dir: Path,

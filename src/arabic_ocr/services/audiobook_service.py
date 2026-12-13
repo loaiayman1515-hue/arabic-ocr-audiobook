@@ -14,7 +14,14 @@ from arabic_ocr.domain.entities import Job
 from arabic_ocr.domain.enums import BookStatus, JobKind, JobStage, JobStatus, PageAudioStatus, PageOCRStatus
 from arabic_ocr.infrastructure.repositories import BookRepository, PageRepository
 from arabic_ocr.infrastructure.storage import LocalStorage
-from arabic_ocr.pipelines.audiobook.render import RenderContext, assemble_page, merge_book, render_segment
+from arabic_ocr.pipelines.audiobook.render import (
+    PLAYABLE,
+    READY,
+    RenderContext,
+    assemble_page,
+    merge_book,
+    render_segment,
+)
 from arabic_ocr.pipelines.audiobook.segments import ManifestBuilder
 from arabic_ocr.pipelines.audiobook.text_prep import prepare_tts_text
 from arabic_ocr.pipelines.config import PipelineConfig
@@ -56,6 +63,7 @@ class AudiobookService:
             self.cfg.audio,
             self.cfg.text_prep.tts_max_chars,
             voice_id,
+            self.cfg.tts_guard,
         )
 
     def _prep(self, text: str):
@@ -115,23 +123,20 @@ class AudiobookService:
         page = self.pages.get(book_id, page_no)
         if not page or not any(s["segment_id"] == segment_id for s in page.manifest):
             raise NotFoundError("Segment not found.")
-        self._tts()
+        tts = self._tts()
         self._rec()
 
         def body(ctx: JobContext) -> JobStatus:
             ctx.stage(JobStage.NARRATION, page_no)
             p = self.pages.get(book_id, page_no)
-            rctx = self._ctx(book_id)
             seg = next(s for s in p.manifest if s["segment_id"] == segment_id)
+            # Same narrator as the rest of the book: a regenerated segment must not switch voice.
+            rctx = self._ctx(book_id, segment_voice(seg, tts))
             render_segment(seg, rctx, force=True)
             self._assemble(p, rctx, ctx)
             ctx.page_done(p.audio_status != PageAudioStatus.FAILED)
             self._merge(book_id, False, ctx)
-            return (
-                JobStatus.SUCCEEDED
-                if seg["status"] in ("rendered", "audio_ready", "needs_review")
-                else JobStatus.FAILED
-            )
+            return JobStatus.SUCCEEDED if seg["status"] in (*PLAYABLE, "needs_review") else JobStatus.FAILED
 
         return self.jobs.create_and_submit(
             book_id, JobKind.REGENERATE_SEGMENT, [page_no], {"segment_id": segment_id}, body, self._on_finish
@@ -170,6 +175,7 @@ class AudiobookService:
                         o = prev.get(s["content_hash"])
                         if (
                             o
+                            and o.get("status") in READY  # suspect / failed takes are generated again
                             and o.get("audio_file")
                             and s["type"] != "quran"
                             and o.get("tts_model") == rctx.tts_label
@@ -178,7 +184,15 @@ class AudiobookService:
                             s.update(
                                 {
                                     k: o.get(k)
-                                    for k in ("status", "audio_file", "duration_sec", "tts_model", "rendered_at")
+                                    for k in (
+                                        "status",
+                                        "audio_file",
+                                        "duration_sec",
+                                        "tts_model",
+                                        "voice_id",
+                                        "tts_checks",
+                                        "rendered_at",
+                                    )
                                 }
                             )
                 page.manifest = segs
@@ -209,7 +223,7 @@ class AudiobookService:
         ctx.stage(JobStage.ASSEMBLY, page.page_number)
         st = assemble_page(page.page_number, page.manifest, rctx)
         page.audio_meta = st
-        rendered = any(s["status"] in ("rendered", "audio_ready") for s in page.manifest)
+        rendered = any(s["status"] in PLAYABLE for s in page.manifest)
         page.audio_status = (
             PageAudioStatus.COMPLETE
             if st["complete"]
@@ -294,3 +308,13 @@ class AudiobookService:
         if not p.manifest:
             raise ConflictError("Audio has not been built for this page yet.")
         return p.manifest
+
+
+def segment_voice(seg: dict, tts: TTSProvider) -> str | None:
+    """The voice a segment was rendered with. Newer segments store it; older ones only carry it at
+    the end of their `tts_model` label ("provider:model:voice")."""
+    if seg.get("voice_id"):
+        return seg["voice_id"]
+    voices = {v["id"] for v in tts.available_voices()}
+    tail = (seg.get("tts_model") or "").rsplit(":", 1)[-1]
+    return tail if tail in voices else None

@@ -20,6 +20,15 @@ class GeminiAPI(OCRProvider):
     name = "gemini_api"
     endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            settings.ocr_gemini_model_id,
+            settings.gemini_api_key.get_secret_value() if settings.gemini_api_key else None,
+            settings.ocr_prompt,
+            settings.gemini_timeout_sec,
+        )
+
     def __init__(self, model_id: str, api_key: str | None, prompt: str, timeout_sec: float = 120):
         self.model_id = model_id
         self.api_key = api_key

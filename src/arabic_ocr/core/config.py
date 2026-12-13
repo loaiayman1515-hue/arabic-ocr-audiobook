@@ -13,10 +13,12 @@ from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from arabic_ocr import __version__
+from arabic_ocr.providers.catalog import OCR_PROVIDERS, RECITATION_PROVIDERS, TTS_PROVIDERS
 
-BUILTIN_OCR_PROVIDERS = {"nuqta_local", "remote_http", "tesseract_local", "gemini_api", "fake"}
-BUILTIN_TTS_PROVIDERS = {"mms_local", "gemini_api", "sonex_api", "voxcpm_kaggle", "fake"}
-BUILTIN_RECITATION_PROVIDERS = {"everyayah", "local_directory", "fake"}
+# Single source of truth: providers/catalog.py (adding an engine there makes it a valid name here).
+BUILTIN_OCR_PROVIDERS = set(OCR_PROVIDERS)
+BUILTIN_TTS_PROVIDERS = set(TTS_PROVIDERS)
+BUILTIN_RECITATION_PROVIDERS = set(RECITATION_PROVIDERS)
 
 TANZIL_URL = (
     "https://tanzil.net/pub/download/index.php?marks=true&sajdah=true&rub=true"
@@ -83,6 +85,8 @@ class Settings(BaseSettings):
     voxcpm_kaggle_url: str | None = None
     voxcpm_kaggle_token: SecretStr | None = None
     voxcpm_kaggle_timeout_sec: float = Field(300, gt=0)
+    # Shorter chunks are markedly more stable for generative TTS (fewer added / repeated words).
+    voxcpm_max_chars: int = Field(180, ge=40, le=1000)
 
     # --- Recitation (authentic recordings; never TTS) ---------------------------------------
     recitation_provider: str = "everyayah"

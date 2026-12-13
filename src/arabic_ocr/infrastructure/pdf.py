@@ -39,8 +39,12 @@ def validate_pdf(path: Path, max_pages: int) -> PdfInfo:
     pymupdf = _pymupdf()
     try:
         doc = pymupdf.open(str(path), filetype="pdf")
-    except Exception as e:
-        raise ValidationError("The PDF could not be opened (corrupted or invalid).", code="invalid_pdf") from e
+    except Exception:
+        # Not chained on purpose: the failed open's traceback keeps MuPDF's file handle alive, and on
+        # Windows the caller then cannot delete the rejected upload (PermissionError -> HTTP 500).
+        doc = None
+    if doc is None:
+        raise ValidationError("The PDF could not be opened (corrupted or invalid).", code="invalid_pdf")
     try:
         if doc.needs_pass or doc.is_encrypted:
             raise ValidationError("The PDF is password-protected.", code="encrypted_pdf")

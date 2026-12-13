@@ -53,6 +53,14 @@ def test_health_ready_metrics_models(client):
     assert r.headers["x-request-id"]
 
 
+def test_review_ui_and_static_assets_are_served(client):
+    r = client.get("/review")
+    assert r.status_code == 200 and "/static/review.js" in r.text and "/static/review.css" in r.text
+    for name, kind in (("review.js", "javascript"), ("review.css", "text/css")):
+        r = client.get(f"/static/{name}")
+        assert r.status_code == 200 and kind in r.headers["content-type"]
+
+
 def test_not_ready_when_quran_text_missing_and_ocr_returns_503(tmp_path, qi, pdf_bytes):
     with build_client(tmp_path, qi, quran=None) as c:
         r = c.get(f"{API}/ready")
@@ -66,7 +74,7 @@ def test_provider_load_failure_is_not_ready(tmp_path, qi, pdf_bytes):
         r = c.get(f"{API}/ready")
         assert r.status_code == 503
         ocr = next(x for x in r.json()["components"] if x["name"] == "ocr_provider")
-        assert ocr["ready"] is False and "load failed" in ocr["detail"]
+        assert ocr["ready"] is False and "Fake OCR set unhealthy" in ocr["detail"]  # the real reason is shown
         assert_error(upload(c, pdf_bytes), 503, "provider_unavailable")
         r = upload(c, pdf_bytes, start_ocr="false")  # storing without OCR still works
         assert r.status_code == 201 and r.json()["job"] is None

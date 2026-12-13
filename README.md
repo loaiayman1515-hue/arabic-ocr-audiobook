@@ -92,10 +92,21 @@ See the [Arabic TTS/API details](https://www.sonexlabs.com/text-to-speech/arabic
 [quickstart](https://docs.sonexlabs.com/quickstart); check the live balance in your account.
 
 **VoxCPM2 on Kaggle.** Run `notebooks/voxcpm2_kaggle.ipynb` with a GPU, then copy its current URL and token
-into `.env`. The `/review` page offers the notebook's three voice presets and previews; the notebook creates
-one fixed reference sample per preset to improve speaker consistency across chunks. Kaggle sessions are
-temporary, so restart the local API when the notebook URL or token changes. This conditioning improves
-voice consistency but cannot guarantee perfect transcription fidelity from a generative TTS model.
+into `.env`. The `/review` page offers the notebook's three voice presets and previews. Kaggle sessions are
+temporary, so restart the local API when the notebook URL or token changes.
+
+Defences against "hallucination" (speech that is not in the text):
+- The notebook sends the text without any instruction prefix, clones each voice from a fixed reference
+  *with its verified transcript* (VoxCPM2 "ultimate cloning"), and turns off text normalisation.
+- It transcribes every take with Whisper, trims extra speech at the start or end, retries with other
+  seeds, returns the best take, and reports CER and transcript in response headers.
+- The project's TTS quality guard (`tts_guard` in `configs/pipeline.yaml`, used for every engine)
+  checks audio length against text length and the engine's verdict, and asks for another take.
+  A chunk that is still wrong is marked `rendered_suspect`: you can hear it in the page file, but
+  the page is held out of the merged audiobook until the segment is regenerated.
+
+Saved references (a Kaggle Dataset `voxcpm2-voices`) keep the same narrator across sessions. Generative
+TTS is still not perfect: listen to the output before giving it to students.
 
 Word-level timing data for partial Quran quotations is downloaded from the configured Hugging Face dataset
 when the API starts. It is used to cut the matching recording precisely; if a verse has no compatible timing,

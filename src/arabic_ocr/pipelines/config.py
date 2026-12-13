@@ -73,6 +73,24 @@ class AudioConfig(BaseModel):
     continuation_intro: str = "تتمة حاشية من الصفحة السابقة:"
 
 
+class TTSGuardConfig(BaseModel):
+    """Quality guard around every TTS call (any engine). Generative TTS sometimes adds words that are
+    not in the text, repeats, or stops early. The guard checks each chunk and asks for another take
+    when it looks wrong; a chunk still wrong after `max_attempts` is kept but marked
+    `rendered_suspect`, which keeps its page out of the merged audiobook until a person listens.
+
+    Checks: (1) audio length must fit the text length (added or missing speech changes it), and
+    (2) when the engine transcribed its own output, the character error rate must be <= max_cer."""
+
+    enabled: bool = True
+    max_attempts: int = Field(2, ge=1, le=6)  # total takes per chunk, only for nondeterministic engines
+    max_sec_per_char: float = Field(0.20, gt=0)  # longer than this -> probably extra speech
+    min_sec_per_char: float = Field(0.025, ge=0)  # shorter than this -> probably cut off
+    slack_sec: float = Field(1.5, ge=0)  # tolerance added to both bounds (short chunks, pauses)
+    max_cer: float = Field(0.25, ge=0, le=1)  # transcript vs text, when the engine reports it
+    block_on_suspect: bool = True  # suspect chunks keep the page incomplete (not merged by default)
+
+
 class PipelineConfig(BaseModel):
     render: RenderConfig = RenderConfig()
     preprocess: PreprocessConfig = PreprocessConfig()
@@ -82,6 +100,7 @@ class PipelineConfig(BaseModel):
     footnotes: FootnoteConfig = FootnoteConfig()
     text_prep: TextPrepConfig = TextPrepConfig()
     audio: AudioConfig = AudioConfig()
+    tts_guard: TTSGuardConfig = TTSGuardConfig()
 
     def sha256(self) -> str:
         blob = json.dumps(self.model_dump(mode="json"), sort_keys=True, ensure_ascii=False)

@@ -20,6 +20,14 @@ class SonexTTS(TTSProvider):
     endpoint = "https://api.sonexlabs.com/v1/speech"
     max_chars = 5000
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            api_key=settings.sonex_api_key.get_secret_value() if settings.sonex_api_key else None,
+            voice_id=settings.sonex_voice_id,
+            timeout_sec=settings.sonex_timeout_sec,
+        )
+
     def __init__(self, api_key: str | None, voice_id: str | None = None, timeout_sec: float = 120):
         self.api_key = api_key
         self.voice_id = voice_id.strip() if voice_id else None

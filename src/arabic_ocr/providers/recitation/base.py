@@ -33,6 +33,11 @@ class RecitationSource(ABC):
     name: str = "base"
     reciter: str = ""
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        """Build the source from the deployment Settings (`cache_dir` arrives in the context)."""
+        return cls(settings)
+
     @abstractmethod
     def metadata(self) -> ModelMetadata: ...
 

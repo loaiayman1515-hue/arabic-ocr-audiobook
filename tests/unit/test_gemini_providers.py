@@ -81,8 +81,6 @@ def test_gemini_tts_request_pacer_respects_minimum_interval(monkeypatch):
     assert sleeps == [21]
 
 
-
-
 @pytest.mark.parametrize(
     "provider",
     [

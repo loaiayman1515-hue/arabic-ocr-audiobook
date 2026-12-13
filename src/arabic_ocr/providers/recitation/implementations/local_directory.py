@@ -14,6 +14,14 @@ from arabic_ocr.providers.recitation.base import RecitationAudio, RecitationSour
 class LocalDirectoryRecitation(RecitationSource):
     name = "local_directory"
 
+    @classmethod
+    def from_settings(cls, settings, **_context):
+        return cls(
+            settings.recitation_local_dir or Path("."),
+            settings.recitation_local_attribution,
+            settings.recitation_reciter_name,
+        )
+
     def __init__(self, directory: Path, attribution: str, reciter: str = ""):
         self.directory, self.attribution, self.reciter = Path(directory), attribution, reciter
 
